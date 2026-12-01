@@ -407,7 +407,9 @@ check(HealTideDebug.addon.castUnit == "target" and HealTideDebug.addon.castGUID 
 check(b1Card and not b1Card.castResolved, "foreign shield does not resolve heal card")
 units.party1.prediction = { total = 100, mine = 100, others = 0, max = 1000 }
 Fire("UNIT_SPELLCAST_SENT", "player", "Ami", "instantHeal", 2060)
-check(CardFor("party1") ~= nil, "instant heal gets its own card")
+check(CardFor("party1") == nil, "off-target instant does not replace active cast")
+check(b1Card and b1Card:IsShown(), "active cast card still shown")
+check(#HealTideDebug.cards == 1, "only one outgoing card during instant")
 check(HealTideDebug.addon.castUnit == "target", "instant heal does not steal long cast")
 Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "instantHeal", 2060)
 check(b1Card and not b1Card.castResolved, "foreign instant success ignored")
@@ -428,14 +430,22 @@ Fire("UNIT_SPELLCAST_SENT", "player", "Cible", "castH7b", 2060)
 check(h7Card and h7Card.expires and h7Card.expires > mockTime + 2.5, "new cast clears stale hadHeal")
 Fire("PLAYER_ENTERING_WORLD")
 
--- AoE: a group prediction during the heal cast window creates a card even
--- when the player's contribution is secret.
+-- AoE: group predictions must not create extra outgoing cards.
 units.target.prediction = { total = 250, mine = 200, others = 50, max = 1000 }
 Fire("UNIT_SPELLCAST_SENT", "player", "Cible", "castAoe", 2060)
 units.party1.prediction = { total = 100, mine = 0, others = 100, max = 1000 }
 Fire("UNIT_HEAL_PREDICTION", "party1")
-check(CardFor("party1") ~= nil, "AoE prediction creates group card")
+check(CardFor("party1") == nil, "AoE prediction does not create group card")
+check(#HealTideDebug.cards == 1, "only one outgoing card after AoE prediction")
 Fire("PLAYER_ENTERING_WORLD")
+
+-- At most one outgoing card plus one incoming card.
+Fire("UNIT_SPELLCAST_SENT", "player", "Cible", "castMaxTwo", 2060)
+units.player.prediction = { total = 300, mine = 0, others = 300, max = 1000 }
+Fire("UNIT_HEAL_PREDICTION", "player")
+local shownCards = #HealTideDebug.cards
+if HealTideDebug.incoming() and HealTideDebug.incoming():IsShown() then shownCards = shownCards + 1 end
+check(shownCards <= 2, "at most two cards total")
 
 units.player.prediction = { total = 300, mine = 0, others = 300, max = 1000 }
 Fire("UNIT_HEAL_PREDICTION", "player")
@@ -544,18 +554,16 @@ check(#HealTideDebug.cards == beforeAny + 1, "healsonly off allows any friendly 
 SlashCmdList["HEALTIDE"]("healsonly")
 check(HealTideDebug.db().healsOnly == true, "healsonly toggled on")
 
--- Spacing command changes the vertical gap.
+-- A target switch keeps a single outgoing card: the previous target card is
+-- removed instead of stacking below the new one.
 SlashCmdList["HEALTIDE"]("spacing 10")
 check(HealTideDebug.db().gap == 10, "spacing = 10")
 Fire("PLAYER_ENTERING_WORLD")
 Fire("UNIT_SPELLCAST_SENT", "player", "Cible", "castGap1", 2060)
 Fire("UNIT_SPELLCAST_SENT", "player", "Ami", "castGap2", 2060)
-local gapTarget = CardFor("target")
-local gapParty = CardFor("party1")
-check(gapTarget ~= nil and gapParty ~= nil, "two cards for spacing test")
-local _, _, _, _, yTarget = gapTarget:GetPoint(1)
-local _, _, _, _, yParty = gapParty:GetPoint(1)
-check(yTarget and yParty and math.abs((yTarget - yParty) - 26) < 0.1, "spacing offset = 26")
+check(#HealTideDebug.cards == 1, "target switch keeps one outgoing card")
+check(CardFor("target") == nil, "old target card removed")
+check(CardFor("party1") ~= nil, "new target card shown")
 SlashCmdList["HEALTIDE"]("spacing 2")
 Fire("PLAYER_ENTERING_WORLD")
 
@@ -620,6 +628,8 @@ Fire("GROUP_ROSTER_UPDATE")
 check(demoCard and demoCard:IsShown(), "demo survives roster update")
 local demoIncoming = HealTideDebug.incoming()
 check(demoIncoming and demoIncoming.sim ~= nil, "demo incoming simulated")
+check(#HealTideDebug.cards == 1, "demo keeps one outgoing card")
+check(demoIncoming and demoIncoming:IsShown(), "demo incoming shown")
 check(demoIncoming and demoIncoming.healthStrip:GetValue() == 700, "demo incoming health = 700")
 check(demoIncoming and demoIncoming.otherRibbon:GetValue() == 300, "demo incoming heal = 300")
 SlashCmdList["HEALTIDE"]("stop")

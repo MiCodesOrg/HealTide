@@ -19,7 +19,7 @@ Your own heals on yourself appear on the outgoing **You** card; outside a self-h
 
 ## Features
 
-- Compact one-bar cards, one for the current healing target (plus group members during your heal casts) and an incoming card for heals on you; during a self-heal, received heals collapse into a thin strip on the **You** card.
+- Compact one-bar cards, at most two on screen: one for the current healing target and one incoming card for heals on you. During a self-heal, received heals collapse into a thin strip on the **You** card.
 - Thin 220 × 16 default with a 1px black border, small text, and cast-bar sparks at the health and heal edges.
 - Native Forever heal prediction through `UnitGetDetailedHealPrediction` / `UnitHealPredictionCalculator`; no LibHealComm, no combat log.
 - Secret-value safe: health/heal values go straight into StatusBars; amounts are hidden, and overheal is indicated by an orange extension/cap.
@@ -63,7 +63,7 @@ Your own heals on yourself appear on the outgoing **You** card; outside a self-h
 
 - **Direct heals only.** Forever's native prediction does not include HoTs. HealTide does not guess them; other players' HoTs are not exposed in combat.
 - The client marks health and heal prediction values as secret, even outside combat. The bars render natively; amounts are hidden, and overheal is shown by the orange extension/cap.
-- AoE heals: extra group cards appear during your heal casts; otherwise the current cast target is shown.
+- Only one outgoing card is shown at a time: the current heal target. AoE predictions for other group members and target switches do not stack extra bars.
 - This is a floating HUD, not a replacement for VuhDo, HealBot, Grid2, or HealForever.
 
 ## Development

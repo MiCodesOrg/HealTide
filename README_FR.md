@@ -19,7 +19,7 @@ Tes propres soins sur toi apparaissent sur la carte sortante **You** ; hors auto
 
 ## Fonctionnalités
 
-- Cartes compactes à une barre : une pour la cible soignée (et les membres du groupe pendant tes casts de soin), une carte incoming pour les soins que tu reçois ; pendant un auto-soin, les soins reçus se replient en une bande fine sur la carte **You**.
+- Cartes compactes à une barre, deux au maximum à l'écran : une pour la cible soignée et une carte incoming pour les soins que tu reçois. Pendant un auto-soin, les soins reçus se replient en une bande fine sur la carte **You**.
 - Barre fine 220 × 16 par défaut, bordure noire de 1 px, petits textes et étincelles de barre de cast aux bords de la vie et des soins.
 - Prédiction native de Forever via `UnitGetDetailedHealPrediction` / `UnitHealPredictionCalculator` ; pas de LibHealComm, pas de journal de combat.
 - Compatible avec les valeurs secrètes : les valeurs de vie/soin vont directement dans les StatusBars ; les montants sont masqués et l'overheal est indiqué par une extension/cap orange.
@@ -63,7 +63,7 @@ Tes propres soins sur toi apparaissent sur la carte sortante **You** ; hors auto
 
 - **Soins directs uniquement.** La prédiction native de Forever n'inclut pas les HoTs. HealTide ne les devine pas ; les HoTs des autres joueurs ne sont pas exposés en combat.
 - Le client marque les valeurs de vie et de prédiction comme secrètes, même hors combat. Les barres s'affichent nativement ; les montants sont masqués et l'overheal est indiqué par l'extension/cap orange.
-- Soins de zone : des cartes de groupe supplémentaires apparaissent pendant tes casts de soin ; sinon la cible du cast est affichée.
+- Une seule carte sortante est affichée à la fois : la cible soignée actuelle. Les prédictions de zone pour les autres membres du groupe et les changements de cible n'empilent pas de barres supplémentaires.
 - C'est un HUD flottant, pas un remplacement de VuhDo, HealBot, Grid2 ou HealForever.
 
 ## Développement

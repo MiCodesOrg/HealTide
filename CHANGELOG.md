@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- At most two cards are shown: one outgoing card for the current heal target and one incoming card. AoE group predictions and target switches no longer stack extra outgoing bars.
 - During a self-heal, the incoming card now steps aside and returns with its health bar when the self-heal window ends, including in solo play.
 - Other players' heals are drawn on the **You** card as a thinner (40% height) light-blue strip while you are self-healing; your own heal keeps the full-height green segment.
 - The incoming card keeps its normal health + received-heal layout; the minimal-ribbon experiment is removed.

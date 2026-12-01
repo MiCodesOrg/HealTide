@@ -86,7 +86,6 @@ HT.castUnit = nil
 HT.castGUID = nil
 HT.castSpellID = nil
 HT.castIsHeal = nil
-HT.healCastUntil = 0
 HT.selfHealUntil = 0
 HT.incomingPending = false
 HT.wasSelfHealing = false
@@ -698,6 +697,16 @@ function HT:ShowOutgoing(unit, duration)
     if not self.db.showOutgoing or not unit or not Friendly(unit) then return end
     local key = self:Key(unit)
     local card = self:Find(unit)
+
+    -- HealTide shows at most one outgoing card: the current heal target.
+    -- AoE or off-target predictions must not stack extra bars.
+    for i = #self.cards, 1, -1 do
+        local old = self.cards[i]
+        if old ~= card and old.kind == "out" then
+            self:HideCard(old)
+        end
+    end
+
     if not card then
         card = self:CreateCard("out")
         card.kind = "out"
@@ -1091,12 +1100,6 @@ function HT:Resolve(name)
     return self:Stable(self:DefaultFriendly())
 end
 
-function HT:GroupUnit(unit)
-    if not unit then return false end
-    if unit == "player" then return true end
-    return (unit:match("^party%d+$") ~= nil) or (unit:match("^raid%d+$") ~= nil)
-end
-
 -- ---------------------------------------------------------------------------
 -- Events
 -- ---------------------------------------------------------------------------
@@ -1119,11 +1122,13 @@ function HT:OnCastSent(targetName, castGUID, spellID)
     local unit = self:Resolve(targetName)
     if not unit then return end
 
-    -- An instant heal sent during a hard-cast heal gets its own short card;
-    -- it must not steal the active cast's target or GUID.
+    -- An instant heal sent during a hard-cast heal keeps the active cast card
+    -- as the single outgoing card, unless the instant heal targets the same
+    -- unit or the player (the self-heal card must win).
     if activeHeal and self.castGUID and castGUID and castGUID ~= self.castGUID then
-        self:ShowOutgoing(unit, 2)
-        self.healCastUntil = math.max(self.healCastUntil or 0, GetTime() + 2)
+        if unit == self.castUnit or unit == "player" then
+            self:ShowOutgoing(unit, 2)
+        end
         if unit == "player" then
             self.selfHealUntil = math.max(self.selfHealUntil or 0, GetTime() + 2)
             self:BeginSelfHeal()
@@ -1135,7 +1140,6 @@ function HT:OnCastSent(targetName, castGUID, spellID)
     self.castGUID = castGUID
     self.castSpellID = spellID
     self.castIsHeal = true
-    self.healCastUntil = GetTime() + 3
     if unit == "player" then
         self.selfHealUntil = GetTime() + 3
         self:BeginSelfHeal()
@@ -1168,7 +1172,6 @@ function HT:ShowCurrentCast(extra)
     local endSec = self:CastEnd()
     local duration = 2.5
     if endSec then duration = math.max(1, endSec - GetTime() + (extra or 2.5)) end
-    self.healCastUntil = math.max(self.healCastUntil or 0, (endSec and endSec + 2) or (GetTime() + 3))
     if unit == "player" then
         self.selfHealUntil = (endSec and endSec + 2.5) or (GetTime() + 3)
         self:BeginSelfHeal()
@@ -1198,7 +1201,6 @@ function HT:OnCastDelayed(castGUID)
     local endSec = self:CastEnd()
     local duration = 2.5
     if endSec then duration = math.max(1, endSec - GetTime() + 2.5) end
-    self.healCastUntil = math.max(self.healCastUntil or 0, (endSec and endSec + 2) or (GetTime() + 3))
     if self.castUnit == "player" then
         self.selfHealUntil = (endSec and endSec + 2.5) or (GetTime() + 3)
         self:BeginSelfHeal()
@@ -1229,7 +1231,6 @@ function HT:OnCastDone(castGUID)
     end
     local card = self:Find(self.castUnit)
     if card then card.castResolved = true end
-    self.healCastUntil = math.max(self.healCastUntil or 0, GetTime() + 2)
     if card and card.expires then
         card.expires = math.min(card.expires, GetTime() + 0.8)
         self:UpdateCard(card, self.castUnit)
@@ -1273,12 +1274,6 @@ function HT:OnPrediction(unit)
         card.expires = GetTime() + tail
         card:Show()
         self:UpdateCard(card, unit)
-        return
-    end
-
-    if self.healCastUntil and GetTime() <= self.healCastUntil
-        and self:GroupUnit(unit) and Friendly(unit) then
-        self:ShowOutgoing(unit, 3)
     end
 end
 
@@ -1353,7 +1348,6 @@ function HT:Handle(event, ...)
         self.selfHealUntil = 0
         self.incomingPending = false
         self.wasSelfHealing = false
-        self.healCastUntil = 0
         self.castUnit = nil
         self.castGUID = nil
         self.castSpellID = nil
@@ -1433,6 +1427,9 @@ end
 function HT:Demo()
     self:Ready()
     self:StopDemo()
+    for i = #self.cards, 1, -1 do
+        if self.cards[i].kind == "out" then self:HideCard(self.cards[i]) end
+    end
     local out = self:CreateCard("out")
     out.kind = "out"
     out.unit = "healtide_demo_target"
